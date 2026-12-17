@@ -11,17 +11,17 @@ all:
       children:
         kafka_controller:
           hosts:
-            cp-node1.lab.local:
-            cp-node2.lab.local:
-            pp-ysl-01.lab.local:
+            cp-node1.lab.local: {ansible_host: 10.0.0.140, ansible_ssh_private_key_file: /home/cloud-user/keys/cp-test-1.key}
+            cp-node2.lab.local: {ansible_host: 10.0.0.47, ansible_ssh_private_key_file: /home/cloud-user/keys/cp-test-2.key}
+            pp-ysl-01.lab.local: {ansible_host: 10.0.0.28, ansible_ssh_private_key_file: /home/cloud-user/keys/pp-ysl-01.key}
         kafka_broker:
           hosts:
-            cp-node1.lab.local:
-            cp-node2.lab.local:
-            cp-node3.lab.local:
-            pp-ysl-01.lab.local:
-            pp-ysl-02.lab.local:
-            pp-ysl-03.lab.local:
+            cp-node1.lab.local: {ansible_host: 10.0.0.140, ansible_ssh_private_key_file: /home/cloud-user/keys/cp-test-1.key}
+            cp-node2.lab.local: {ansible_host: 10.0.0.47, ansible_ssh_private_key_file: /home/cloud-user/keys/cp-test-2.key}
+            cp-node3.lab.local: {ansible_host: 10.0.0.104, ansible_ssh_private_key_file: /home/cloud-user/keys/cp-test-3.key}
+            pp-ysl-01.lab.local: {ansible_host: 10.0.0.28, ansible_ssh_private_key_file: /home/cloud-user/keys/pp-ysl-01.key}
+            pp-ysl-02.lab.local: {ansible_host: 10.0.0.180, ansible_ssh_private_key_file: /home/cloud-user/keys/pp-ysl-02.key}
+            pp-ysl-03.lab.local: {ansible_host: 10.0.0.253, ansible_ssh_private_key_file: /home/cloud-user/keys/pp-ysl-03.key}
         schema_registry:
           hosts:
             cp-node1.lab.local:
