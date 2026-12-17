@@ -64,9 +64,9 @@
       ansible.builtin.lineinfile:
         path: "{{ env_config_file }}"
         create: true
-        owner: "cp-kafka"
-        group: "confluent"
-        mode: '0755'
+        owner: "root"
+        group: "root"
+        mode: '0600'
         regexp: "^#?\\s*{{ item.key }}="
         line: '{{ item.key }}={{ item.value }}'
         state: present

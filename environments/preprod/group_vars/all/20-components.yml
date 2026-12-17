@@ -1,15 +1,83 @@
 ---
 # =============================================================================
-# LAYER 3 - ENVIRONMENT OVERRIDES: preprod
-# Only what makes THIS environment different from shared/base + tier (prod) + topology (stretched-2dc).
-# (Replaces 95-overrides.yml of the previous layout: every shared layer is loaded before this file.)
+# LAYER 3 - ENVIRONMENT OVERRIDES: dev100 (lab)
+# Only what makes THIS environment different from shared/base + tier (nonprod) + topology (single-site).
+# Every shared layer is loaded before this file.
 # =============================================================================
-# Examples:
-#   iac_kafka_broker_heap: "-Xms8g -Xmx8g"
-#   kafka_broker_custom_properties:
-#     num.network.threads: 8
-#   schema_registry_custom_properties:
-#     schema.compatibility.level: full
+iac_tier: preprod
+# ---- KRaft on three servers: a controller and a broker on every server ----------------------------
+iac_kraft_colocated: true
+# Control Center shares cp-node3 with a KRaft controller: its Alertmanager moves away from port 9093.
+control_center_next_gen_dependency_alertmanager_port: 9195
+
+# ---- Broker properties (merged key by key with base and tier) --------------------------------------
 kafka_broker_custom_properties:
-  # preprod only: 4 days of retention (tier prod: 168 hours)
-  log.retention.hours: 96
+  # dev100 keeps data for 12 hours (tier nonprod: 72)
+  log.retention.hours: 12
+  # LAB: the directory is OpenLDAP, not Active Directory. Group membership comes from the groups
+  # (groupOfNames/member) instead of the memberOf attribute of the user.
+  ldap.search.mode: GROUPS
+  ldap.user.name.attribute: uid
+  ldap.user.object.class: inetOrgPerson
+  ldap.user.search.filter: "(uid={0})"
+  ldap.group.object.class: groupOfNames
+  ldap.group.member.attribute: member
+  ldap.group.member.attribute.pattern: "uid=(.*),ou=users,dc=lab,dc=local"
+  
+# ---- LAB: no identity provider, LDAP only (THY: shared/base) ----------------------------------------
+auth_mode: ldap
+iac_required_secrets:              # dictionary merge: false removes an entry of the baseline registry
+  vault_oauth_superuser_client_secret: false
+  vault_schema_registry_oauth_client_secret: false
+  vault_kafka_connect_oauth_client_secret: false
+  vault_kafka_rest_oauth_client_secret: false
+  vault_control_center_oauth_client_secret: false
+# cp-ansible reads these even with auth_mode ldap; upstream defaults, not used
+oauth_superuser_client_password: none
+schema_registry_oauth_password: password
+kafka_connect_oauth_password: password
+kafka_rest_oauth_password: password
+control_center_next_gen_oauth_password: password
+oauth_idp_cert_path: ""
+# LAB: MDS super user of the lab directory (baseline: svc-kafka-mds)
+mds_super_user: svc-kafka-broker
+
+# ---- LAB: the file server on cp-node1 instead of Nexus ---------------------------------------------
+iac_artifact_url: http://10.0.0.140:8888
+
+# ---- LAB: 11.7 GB RAM per server (tier nonprod: broker -Xms3g -Xmx3g, Control Center -Xmx3g) --------
+iac_kafka_broker_heap: "-Xms2g -Xmx2g"
+iac_control_center_heap: "-Xmx2g"
+
+# ---- TLS: source on the host, staging on the control node, destination on the host -----------------
+# 1) SOURCE: where the PKI process drops the stores on every host (rotated every 3 months, same file names).
+iac_host_keystore_path: /etc/kafka/tls/keystore.p12        # host certificate + private key
+iac_host_truststore_path: /etc/kafka/truststore.p12        # trusted CAs
+
+# 2) STAGING: playbooks/stage-keytabs.yml pulls both files here (AWX job container); cp-ansible copies from here.
+#iac_tls_stage_dir: /tmp/iac-tls
+iac_tls_stage_dir: /tmp/iac-tls
+ssl_keystore_filepath: "{{ iac_tls_stage_dir }}/{{ inventory_hostname }}/keystore.p12"
+ssl_truststore_filepath: "{{ iac_tls_stage_dir }}/{{ inventory_hostname }}/truststore.p12"
+
+# 3) MODE: use the provided stores and copy them (remote_src false); no self-signed certificates.
+#create_mds_certs: false
+ssl_provided_keystore_and_truststore: true
+ssl_provided_keystore_and_truststore_remote_src: false
+
+#token_services_public_pem_file: /etc/kafka/ssl/public.pem
+#token_services_private_pem_file: /etc/kafka/ssl/tokenKeypair.pem
+
+# 4) DESTINATION on every host, owned by cp-ansible: it copies the pair once per component into this
+#    directory (<component>.keystore.jks / <component>.truststore.jks, PKCS12 content) and keeps the
+#    MDS token keys here. Keep it apart from the source directories.
+ssl_file_dir: /etc/kafka/ssl
+
+# 5) PASSWORDS and aliases (PKCS12: the key password equals the store password).
+ssl_keystore_store_password: "${env:IAC_SECRET_KAFKA_SSL_KEYSTORE_PASSWORD}"
+ssl_keystore_key_password: "${env:IAC_SECRET_KAFKA_SSL_KEYSTORE_PASSWORD}"
+ssl_truststore_password: "${env:IAC_SECRET_KAFKA_SSL_TRUSTSTORE_PASSWORD}"
+ssl_keystore_alias: "{{ inventory_hostname }}"
+#ssl_truststore_ca_cert_alias: lab-root-ca
+
+deployment_strategy: parallel
