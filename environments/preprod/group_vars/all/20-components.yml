@@ -9,7 +9,7 @@ iac_tier: preprod
 iac_kraft_colocated: true
 # Control Center shares cp-node3 with a KRaft controller: its Alertmanager moves away from port 9093.
 control_center_next_gen_dependency_alertmanager_port: 9195
-
+iac_protected_envs: [production, dr]
 # ---- Broker properties (merged key by key with base and tier) --------------------------------------
 kafka_broker_custom_properties:
   # dev100 keeps data for 12 hours (tier nonprod: 72)
