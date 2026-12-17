@@ -47,6 +47,11 @@ iac_artifact_url: http://10.0.0.140:8888
 
 # ---- LAB: 11.7 GB RAM per server (tier nonprod: broker -Xms3g -Xmx3g, Control Center -Xmx3g) --------
 iac_kafka_broker_heap: "-Xms2g -Xmx2g"
+iac_kafka_controller_heap: "-Xms1g -Xmx1g"
+iac_schema_registry_heap: "-Xms512m -Xmx768m"
+iac_kafka_connect_heap: "-Xms512m -Xmx1g"
+iac_kafka_rest_heap: "-Xms256m -Xmx512m"
+
 iac_control_center_heap: "-Xmx2g"
 
 # ---- TLS: source on the host, staging on the control node, destination on the host -----------------
