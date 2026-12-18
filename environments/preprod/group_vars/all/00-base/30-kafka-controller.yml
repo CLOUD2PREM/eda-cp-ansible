@@ -8,6 +8,7 @@ iac_kafka_controller_heap: "-Xms2g -Xmx2g"
 kafka_controller_custom_properties:
   log.dirs: "{{ iac_data_dir }}/controller"
   auto.create.topics.enable: false
+  num.partitions: 6
   # Mechanisms of the controllers, written out explicitly. cp-ansible derives the same values from the listeners
   # below; change both together.
   #   controller <-> controller   PLAIN          (SCRAM is impossible between KRaft controllers, 10-security.yml)
