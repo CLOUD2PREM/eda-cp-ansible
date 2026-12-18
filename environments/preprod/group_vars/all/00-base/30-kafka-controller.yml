@@ -19,7 +19,7 @@ kafka_controller_custom_properties:
   listener.name.broker.sasl.kerberos.service.name: kafka
   confluent.metadata.sasl.kerberos.service.name: kafka
   confluent.metrics.reporter.sasl.kerberos.service.name: kafka
-
+  confluent.balancer.enable: true
 
 
 

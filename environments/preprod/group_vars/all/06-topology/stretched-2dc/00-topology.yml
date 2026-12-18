@@ -38,3 +38,7 @@ kafka_connect_custom_properties:
   config.storage.replication.factor: 4
   offset.storage.replication.factor: 4
   status.storage.replication.factor: 4
+
+kafka_controller_custom_properties:
+  # ELR (Kafka 4.x) copies the controller's min.insync.replicas to the cluster level at the first start.
+  min.insync.replicas: 3
