@@ -14,6 +14,7 @@ iac_sites: [dc1, dc2]
 # offsets, transaction, metadata, license, balancer, ... topics consistently.
 # It cannot live in the prod tier because dr is prod tier but single-site with 3 brokers.
 default_internal_replication_factor: 4
+kafka_controller_default_internal_replication_factor: 4
 
 kafka_broker_custom_properties:
   # 2 replicas per data center: losing one site still leaves 2 in-sync replicas (min.insync.replicas=2).
@@ -35,10 +36,13 @@ kafka_broker_custom_properties:
   confluent.transaction.state.log.placement.constraints: *iac_mrc_placement
 
 kafka_connect_custom_properties:
-  config.storage.replication.factor: 4
-  offset.storage.replication.factor: 4
-  status.storage.replication.factor: 4
+  config.storage.replication.factor: -1
+  offset.storage.replication.factor: -1
+  status.storage.replication.factor: -1
 
 kafka_controller_custom_properties:
   # ELR (Kafka 4.x) copies the controller's min.insync.replicas to the cluster level at the first start.
   min.insync.replicas: 3
+  transaction.state.log.min.isr: 3
+  default.replication.factor: 4
+  confluent.log.placement.constraints: *iac_mrc_placement
