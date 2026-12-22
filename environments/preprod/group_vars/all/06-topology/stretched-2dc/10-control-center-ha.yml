@@ -41,3 +41,7 @@ kafka_controller_custom_properties:
   confluent.telemetry.exporter._c3-2.buffer.batch.items.max: 4000
   confluent.telemetry.exporter._c3-2.buffer.inflight.submissions.max: 10
   confluent.telemetry.exporter._c3-2.metrics.include: "^(?:(?!delta)(?!jvm).)*$"
+
+
+control_center_next_gen_custom_properties:
+  confluent.controlcenter.prometheus.alertmanager.yaml.refresh.enabled: "true"
