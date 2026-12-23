@@ -11,3 +11,7 @@
 
 - name: Confluent Platform (pinned confluent.platform collection)
   ansible.builtin.import_playbook: confluent.platform.all
+
+
+- name: Placement of the internal topics
+  ansible.builtin.import_playbook: placement.yml
