@@ -1,0 +1,105 @@
+---
+# Placement rule for Kafka's internal topics, the same steps as by hand:
+#   1. kafka-topics             find the internal topics that have no placement rule
+#   2. kafka-configs            write the rule on them
+#   3. kafka-rebalance-cluster  Self-Balancing moves the replicas (Confluent decides which broker gets which)
+#
+# Why: the Confluent components create their topics with a fixed replication factor, and then Kafka does not
+# apply the default rule. Without it these topics have no observers and reject writes when a data center is lost.
+#
+# AWX job type "Check" only lists the topics, "Run" changes them. No service is restarted. If nothing is missing,
+# the play ends quickly. Otherwise it can take about 30 minutes: after every restart Self-Balancing first
+# measures the cluster for about 20 minutes.
+- name: Placement of the internal topics
+  hosts: kafka_broker[0]
+  gather_facts: true
+  become: true
+  tags: placement
+  vars:
+    iac_placement_rule: "{{ (kafka_broker_custom_properties | default({}))['confluent.log.placement.constraints'] | default('') }}"
+    # Names that start with "_", the audit log and the three topics of Kafka Connect.
+    iac_placement_internal: "^(_.*|confluent-audit-log-events|{{ kafka_connect_group_id }}-(configs|offsets|status))$"
+    # Every Control Center creates two topics after its start; their names contain its version.
+    iac_placement_c3: "Topic: _confluent-controlcenter-{{ confluent_control_center_next_gen_package_version | replace('.', '-') }}-.*PartitionCount"
+    iac_placement_client_config: "{{ kafka_broker.client_config_file }}"
+    iac_placement_bootstrap: "{{ hostvars[inventory_hostname] | confluent.platform.resolve_hostname }}:{{ kafka_broker_listeners[kafka_broker_inter_broker_listener_name]['port'] }}"
+    # The admin shell: loads the passwords client.properties refers to and runs the Kafka tool given as argument.
+    iac_kafka: |
+      while IFS= read -r line; do [[ $line =~ ^[A-Za-z_]+[A-Za-z0-9_]*= ]] && export "$line"; done < "{{ env_config_file }}"
+      export LOG_DIR=/tmp KAFKA_HEAP_OPTS=-Xmx256m KAFKA_OPTS="-Djava.security.krb5.conf={{ kerberos_client_config_file_dest }}"
+      tool=$1; shift
+      exec "{{ binary_base_path }}/bin/$tool" --bootstrap-server "{{ iac_placement_bootstrap }}" --command-config "{{ iac_placement_client_config }}" "$@"
+  tasks:
+    - name: End here when this environment has no placement rule
+      ansible.builtin.meta: end_play
+      when: iac_placement_rule | length == 0
+
+    - name: Load cp-ansible variables (paths and ports)
+      ansible.builtin.import_role:
+        name: confluent.platform.variables
+
+    - name: List the topics (waits until Control Center has created its own)
+      ansible.builtin.command:
+        argv: [bash, -c, "{{ iac_kafka }}", kafka, kafka-topics, --describe]
+      register: iac_placement_topics
+      until: iac_placement_topics.stdout | regex_findall(iac_placement_c3) | length >= 2 * groups['control_center_next_gen'] | default([]) | length
+      retries: 30
+      delay: 20
+      changed_when: false
+      check_mode: false
+
+    - name: Find the internal topics without the rule
+      ansible.builtin.set_fact:
+        iac_placement_missing: >-
+          {{ iac_placement_topics.stdout_lines | select('search', 'PartitionCount') | reject('search', 'observerPromotionPolicy')
+             | map('regex_replace', '^Topic: (\S+).*$', '\1') | select('match', iac_placement_internal) | list }}
+
+    - name: Show them
+      ansible.builtin.debug:
+        var: iac_placement_missing
+
+    - name: Put the rule on the broker
+      ansible.builtin.copy:
+        dest: /root/placement.json
+        content: "{{ iac_placement_rule if iac_placement_rule is string else iac_placement_rule | to_json }}"
+        mode: "0644"
+      changed_when: false
+
+    - name: Write the rule on the topics
+      ansible.builtin.command:
+        argv: [bash, -c, "{{ iac_kafka }}", kafka, kafka-configs, --entity-type, topics, --entity-name, "{{ item }}", --alter, --replica-placement, /root/placement.json]
+      loop: "{{ iac_placement_missing }}"
+      changed_when: true
+
+    - name: Find the partitions whose replicas do not follow the rule yet
+      ansible.builtin.command:
+        argv: [bash, -c, "{{ iac_kafka }}", kafka, kafka-topics, --describe, --invalid-replica-placement-partitions]
+      register: iac_placement_wrong
+      changed_when: false
+      check_mode: false
+
+    - name: Move the replicas with Self-Balancing
+      when: "'Partition: ' in iac_placement_wrong.stdout and not ansible_check_mode"
+      block:
+        - name: Wait until Self-Balancing has measured the cluster (about 20 minutes after a restart)
+          ansible.builtin.command:
+            argv: [bash, -c, "{{ iac_kafka }}", kafka, kafka-rebalance-cluster, --rebalance-dry-run]
+          register: iac_placement_ready
+          until: iac_placement_ready.rc == 0
+          retries: 40
+          delay: 60
+          changed_when: false
+
+        - name: Start the move
+          ansible.builtin.command:
+            argv: [bash, -c, "{{ iac_kafka }}", kafka, kafka-rebalance-cluster, --rebalance]
+          changed_when: true
+
+        - name: Wait until all replicas follow the rule
+          ansible.builtin.command:
+            argv: [bash, -c, "{{ iac_kafka }}", kafka, kafka-topics, --describe, --invalid-replica-placement-partitions]
+          register: iac_placement_wrong
+          until: "iac_placement_wrong.rc == 0 and 'Partition: ' not in iac_placement_wrong.stdout"
+          retries: 60
+          delay: 30
+          changed_when: false

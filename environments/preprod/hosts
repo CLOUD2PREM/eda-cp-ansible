@@ -35,13 +35,12 @@ all:
         control_center_next_gen:
           hosts:
             cp-node3.lab.local:
-            pp-ysl-03.lab.local:
-        site_dc1:
+        site_flr:
           hosts:
             cp-node1.lab.local: {ansible_host: 10.0.0.140}
             cp-node2.lab.local: {ansible_host: 10.0.0.47}
             cp-node3.lab.local: {ansible_host: 10.0.0.104}
-        site_dc2:
+        site_ysl:
           hosts:
             pp-ysl-01.lab.local: {ansible_host: 10.0.0.28}
             pp-ysl-02.lab.local: {ansible_host: 10.0.0.180}

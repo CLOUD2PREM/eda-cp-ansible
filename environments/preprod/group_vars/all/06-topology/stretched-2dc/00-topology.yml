@@ -1,13 +1,13 @@
 ---
 # =============================================================================
 # LAYER 2b - TOPOLOGY: stretched-2dc  (preprod, production)
-# One logical cluster stretched over two data centers (dc1 primary, dc2 secondary),
+# One logical cluster stretched over two data centers (flr primary, ysl secondary),
 # KRaft quorum 2 + 1. Sharing this layer guarantees that preprod keeps the production topology.
 # Preflight enforces: every host belongs to exactly one site_* group, both sites host controllers,
 # every broker has broker.rack equal to its site (group_vars/site_<code>.yml).
 # =============================================================================
 iac_topology: stretched-2dc
-iac_sites: [dc1, dc2]
+iac_sites: [flr, ysl]
 
 # cp-ansible guidance: "When splitting your cluster across 2 DCs with 4 or more Brokers, this should be
 # increased to 4 to balance topic replicas." (roles/variables/defaults/main.yml). This one variable sets
@@ -29,8 +29,8 @@ kafka_broker_custom_properties:
   transaction.state.log.min.isr: 3
   confluent.log.placement.constraints: &iac_mrc_placement >-
     {"version":2,
-    "replicas":[{"count":2,"constraints":{"rack":"dc1"}},{"count":2,"constraints":{"rack":"dc2"}}],
-    "observers":[{"count":1,"constraints":{"rack":"dc1"}},{"count":1,"constraints":{"rack":"dc2"}}],
+    "replicas":[{"count":2,"constraints":{"rack":"flr"}},{"count":2,"constraints":{"rack":"ysl"}}],
+    "observers":[{"count":1,"constraints":{"rack":"flr"}},{"count":1,"constraints":{"rack":"ysl"}}],
     "observerPromotionPolicy":"under-min-isr"}
   confluent.offsets.topic.placement.constraints: *iac_mrc_placement
   confluent.transaction.state.log.placement.constraints: *iac_mrc_placement
